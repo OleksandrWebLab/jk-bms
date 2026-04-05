@@ -1,43 +1,38 @@
-.PHONY: help validate compile upload run logs clean install dashboard monitor
+.PHONY: help validate compile upload run logs clean install dashboard
 
-DEVICE_CONFIG = example_device.yaml
-DEVICE_IP = 192.168.0.70
+CONFIG = battery_management_system.yaml
 
 help:
-	@echo "ESPHome Project Commands:"
-	@echo "  make install     - Install ESPHome"
-	@echo "  make validate    - Validate configuration file"
-	@echo "  make compile     - Compile firmware"
-	@echo "  make upload      - Upload firmware to device"
-	@echo "  make run         - Compile and upload firmware"
-	@echo "  make logs        - Monitor device logs"
-	@echo "  make monitor     - Monitor device logs (alias for logs)"
-	@echo "  make dashboard   - Start ESPHome dashboard"
-	@echo "  make clean       - Clean build files"
+	@echo "BMS Management commands:"
+	@echo ""
+	@echo "  make validate - Validate YAML"
+	@echo "  make compile  - Compile firmware"
+	@echo "  make upload   - Upload firmware"
+	@echo "  make run      - Compile and upload"
+	@echo "  make logs     - View logs"
+	@echo "  make dashboard - Start dashboard"
 
 install:
 	pip install esphome
 
 validate:
-	esphome config $(DEVICE_CONFIG)
+	esphome config $(CONFIG)
 
-compile:
-	esphome compile $(DEVICE_CONFIG)
+compile: validate
+	esphome compile $(CONFIG)
 
-upload:
-	esphome upload $(DEVICE_CONFIG) --device $(DEVICE_IP)
+upload: compile
+	esphome upload $(CONFIG)
 
 run:
-	esphome run $(DEVICE_CONFIG) --device $(DEVICE_IP)
+	esphome run $(CONFIG)
 
 logs:
-	esphome logs $(DEVICE_CONFIG) --device $(DEVICE_IP)
-
-monitor: logs
+	esphome logs $(CONFIG)
 
 dashboard:
 	esphome dashboard .
 
 clean:
 	rm -rf .esphome
-	rm -rf $(DEVICE_CONFIG:.yaml=)
+	rm -rf battery_management_system

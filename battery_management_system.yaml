@@ -1,0 +1,285 @@
+substitutions:
+  name: "jk_bms_esp32"
+  mac_address_1: !secret bms_mac_address_1
+  mac_address_2: !secret bms_mac_address_2
+  mac_address_3: !secret bms_mac_address_3
+  static_ip: !secret esp32_static_ip
+
+esphome:
+  name: ${name}
+  min_version: 2024.6.0
+
+  project:
+    name: "syssi.esphome-jk-bms"
+    version: 2.3.0
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://syssi/esphome-jk-bms@main
+    refresh: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  manual_ip:
+    static_ip: ${static_ip}
+    gateway: !secret gateway_address
+    subnet: !secret subnet_mask
+  ap:
+    ssid: !secret fallback_ap_ssid
+    password: !secret fallback_ap_password
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+    on_begin:
+      then:
+        - switch.turn_off: ble_client_switch_1
+        - switch.turn_off: ble_client_switch_2
+        - switch.turn_off: ble_client_switch_3
+        - logger.log: "BLE connection suspended for OTA update"
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+http_request:
+  useragent: esphome/jk_bms
+  timeout: 10s
+  verify_ssl: false
+
+ble_client:
+  - mac_address: ${mac_address_1}
+    id: ble_client_1
+  - mac_address: ${mac_address_2}
+    id: ble_client_2
+  - mac_address: ${mac_address_3}
+    id: ble_client_3
+
+jk_bms_ble:
+  - ble_client_id: ble_client_1
+    protocol_version: JK02_32S
+    throttle: 5s
+    id: bms_1
+  - ble_client_id: ble_client_2
+    protocol_version: JK02_32S
+    throttle: 5s
+    id: bms_2
+  - ble_client_id: ble_client_3
+    protocol_version: JK02_32S
+    throttle: 5s
+    id: bms_3
+
+binary_sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    charging: { name: "charging_mosfet_status_1", id: bms1_charging_mosfet_status }
+    discharging: { name: "discharging_mosfet_status_1", id: bms1_discharging_mosfet_status }
+    balancing: { name: "balancing_status_1", id: bms1_balancing_status }
+  
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_2
+    charging: { name: "charging_mosfet_status_2", id: bms2_charging_mosfet_status }
+    discharging: { name: "discharging_mosfet_status_2", id: bms2_discharging_mosfet_status }
+    balancing: { name: "balancing_status_2", id: bms2_balancing_status }
+
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_3
+    charging: { name: "charging_mosfet_status_3", id: bms3_charging_mosfet_status }
+    discharging: { name: "discharging_mosfet_status_3", id: bms3_discharging_mosfet_status }
+    balancing: { name: "balancing_status_3", id: bms3_balancing_status }
+
+sensor:
+  # --- BMS 1 Sensors ---
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    cell_voltage_1: { name: "cell_voltage_1_1", id: bms1_cell_voltage_1 }
+    cell_voltage_2: { name: "cell_voltage_2_1", id: bms1_cell_voltage_2 }
+    cell_voltage_3: { name: "cell_voltage_3_1", id: bms1_cell_voltage_3 }
+    cell_voltage_4: { name: "cell_voltage_4_1", id: bms1_cell_voltage_4 }
+    cell_voltage_5: { name: "cell_voltage_5_1", id: bms1_cell_voltage_5 }
+    cell_voltage_6: { name: "cell_voltage_6_1", id: bms1_cell_voltage_6 }
+    cell_voltage_7: { name: "cell_voltage_7_1", id: bms1_cell_voltage_7 }
+    cell_voltage_8: { name: "cell_voltage_8_1", id: bms1_cell_voltage_8 }
+    cell_resistance_1: { name: "cell_resistance_1_1", id: bms1_cell_resistance_1 }
+    cell_resistance_2: { name: "cell_resistance_2_1", id: bms1_cell_resistance_2 }
+    cell_resistance_3: { name: "cell_resistance_3_1", id: bms1_cell_resistance_3 }
+    cell_resistance_4: { name: "cell_resistance_4_1", id: bms1_cell_resistance_4 }
+    cell_resistance_5: { name: "cell_resistance_5_1", id: bms1_cell_resistance_5 }
+    cell_resistance_6: { name: "cell_resistance_6_1", id: bms1_cell_resistance_6 }
+    cell_resistance_7: { name: "cell_resistance_7_1", id: bms1_cell_resistance_7 }
+    cell_resistance_8: { name: "cell_resistance_8_1", id: bms1_cell_resistance_8 }
+    total_voltage: { name: "total_voltage_volt_1", id: bms1_total_voltage_volt }
+    current: { name: "current_ampere_1", id: bms1_current_ampere }
+    power_tube_temperature: { name: "mosfet_temperature_celsius_1", id: bms1_mosfet_temperature_celsius }
+    temperature_sensor_1: { name: "battery_temperature_1_celsius_1", id: bms1_battery_temperature_1_celsius }
+    temperature_sensor_2: { name: "battery_temperature_2_celsius_1", id: bms1_battery_temperature_2_celsius }
+    state_of_charge: { name: "state_of_charge_percent_1", id: bms1_state_of_charge_percent }
+    capacity_remaining: { name: "remaining_capacity_ah_1", id: bms1_remaining_capacity_ah }
+    total_battery_capacity_setting: { name: "nominal_capacity_ah_1", id: bms1_nominal_capacity_ah }
+    charging_cycles: { name: "cycle_count_1", id: bms1_cycle_count }
+    total_charging_cycle_capacity: { name: "total_charging_cycle_capacity_ah_1", id: bms1_total_charging_cycle_capacity_ah }
+    total_runtime: { name: "uptime_seconds_1", id: bms1_uptime_seconds }
+    errors_bitmask: { name: "error_bitmask_1", id: bms1_error_bitmask }
+    balancing_current: { name: "balancing_current_ampere_1", id: bms1_balancing_current_ampere }
+
+  # --- BMS 2 Sensors ---
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_2
+    cell_voltage_1: { name: "cell_voltage_1_2", id: bms2_cell_voltage_1 }
+    cell_voltage_2: { name: "cell_voltage_2_2", id: bms2_cell_voltage_2 }
+    cell_voltage_3: { name: "cell_voltage_3_2", id: bms2_cell_voltage_3 }
+    cell_voltage_4: { name: "cell_voltage_4_2", id: bms2_cell_voltage_4 }
+    cell_voltage_5: { name: "cell_voltage_5_2", id: bms2_cell_voltage_5 }
+    cell_voltage_6: { name: "cell_voltage_6_2", id: bms2_cell_voltage_6 }
+    cell_voltage_7: { name: "cell_voltage_7_2", id: bms2_cell_voltage_7 }
+    cell_voltage_8: { name: "cell_voltage_8_2", id: bms2_cell_voltage_8 }
+    cell_resistance_1: { name: "cell_resistance_1_2", id: bms2_cell_resistance_1 }
+    cell_resistance_2: { name: "cell_resistance_2_2", id: bms2_cell_resistance_2 }
+    cell_resistance_3: { name: "cell_resistance_3_2", id: bms2_cell_resistance_3 }
+    cell_resistance_4: { name: "cell_resistance_4_2", id: bms2_cell_resistance_4 }
+    cell_resistance_5: { name: "cell_resistance_5_2", id: bms2_cell_resistance_5 }
+    cell_resistance_6: { name: "cell_resistance_6_2", id: bms2_cell_resistance_6 }
+    cell_resistance_7: { name: "cell_resistance_7_2", id: bms2_cell_resistance_7 }
+    cell_resistance_8: { name: "cell_resistance_8_2", id: bms2_cell_resistance_8 }
+    total_voltage: { name: "total_voltage_volt_2", id: bms2_total_voltage_volt }
+    current: { name: "current_ampere_2", id: bms2_current_ampere }
+    power_tube_temperature: { name: "mosfet_temperature_celsius_2", id: bms2_mosfet_temperature_celsius }
+    temperature_sensor_1: { name: "battery_temperature_1_celsius_2", id: bms2_battery_temperature_1_celsius }
+    temperature_sensor_2: { name: "battery_temperature_2_celsius_2", id: bms2_battery_temperature_2_celsius }
+    state_of_charge: { name: "state_of_charge_percent_2", id: bms2_state_of_charge_percent }
+    capacity_remaining: { name: "remaining_capacity_ah_2", id: bms2_remaining_capacity_ah }
+    total_battery_capacity_setting: { name: "nominal_capacity_ah_2", id: bms2_nominal_capacity_ah }
+    charging_cycles: { name: "cycle_count_2", id: bms2_cycle_count }
+    total_charging_cycle_capacity: { name: "total_charging_cycle_capacity_ah_2", id: bms2_total_charging_cycle_capacity_ah }
+    total_runtime: { name: "uptime_seconds_2", id: bms2_uptime_seconds }
+    errors_bitmask: { name: "error_bitmask_2", id: bms2_error_bitmask }
+    balancing_current: { name: "balancing_current_ampere_2", id: bms2_balancing_current_ampere }
+
+  # --- BMS 3 Sensors ---
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_3
+    cell_voltage_1: { name: "cell_voltage_1_3", id: bms3_cell_voltage_1 }
+    cell_voltage_2: { name: "cell_voltage_2_3", id: bms3_cell_voltage_2 }
+    cell_voltage_3: { name: "cell_voltage_3_3", id: bms3_cell_voltage_3 }
+    cell_voltage_4: { name: "cell_voltage_4_3", id: bms3_cell_voltage_4 }
+    cell_voltage_5: { name: "cell_voltage_5_3", id: bms3_cell_voltage_5 }
+    cell_voltage_6: { name: "cell_voltage_6_3", id: bms3_cell_voltage_6 }
+    cell_voltage_7: { name: "cell_voltage_7_3", id: bms3_cell_voltage_7 }
+    cell_voltage_8: { name: "cell_voltage_8_3", id: bms3_cell_voltage_8 }
+    cell_resistance_1: { name: "cell_resistance_1_3", id: bms3_cell_resistance_1 }
+    cell_resistance_2: { name: "cell_resistance_2_3", id: bms3_cell_resistance_2 }
+    cell_resistance_3: { name: "cell_resistance_3_3", id: bms3_cell_resistance_3 }
+    cell_resistance_4: { name: "cell_resistance_4_3", id: bms3_cell_resistance_4 }
+    cell_resistance_5: { name: "cell_resistance_5_3", id: bms3_cell_resistance_5 }
+    cell_resistance_6: { name: "cell_resistance_6_3", id: bms3_cell_resistance_6 }
+    cell_resistance_7: { name: "cell_resistance_7_3", id: bms3_cell_resistance_7 }
+    cell_resistance_8: { name: "cell_resistance_8_3", id: bms3_cell_resistance_8 }
+    total_voltage: { name: "total_voltage_volt_3", id: bms3_total_voltage_volt }
+    current: { name: "current_ampere_3", id: bms3_current_ampere }
+    power_tube_temperature: { name: "mosfet_temperature_celsius_3", id: bms3_mosfet_temperature_celsius }
+    temperature_sensor_1: { name: "battery_temperature_1_celsius_3", id: bms3_battery_temperature_1_celsius }
+    temperature_sensor_2: { name: "battery_temperature_2_celsius_3", id: bms3_battery_temperature_2_celsius }
+    state_of_charge: { name: "state_of_charge_percent_3", id: bms3_state_of_charge_percent }
+    capacity_remaining: { name: "remaining_capacity_ah_3", id: bms3_remaining_capacity_ah }
+    total_battery_capacity_setting: { name: "nominal_capacity_ah_3", id: bms3_nominal_capacity_ah }
+    charging_cycles: { name: "cycle_count_3", id: bms3_cycle_count }
+    total_charging_cycle_capacity: { name: "total_charging_cycle_capacity_ah_3", id: bms3_total_charging_cycle_capacity_ah }
+    total_runtime: { name: "uptime_seconds_3", id: bms3_uptime_seconds }
+    errors_bitmask: { name: "error_bitmask_3", id: bms3_error_bitmask }
+    balancing_current: { name: "balancing_current_ampere_3", id: bms3_balancing_current_ampere }
+
+text_sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    errors: { name: "error_description_1", id: bms1_error_description }
+  
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_2
+    errors: { name: "error_description_2", id: bms2_error_description }
+
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_3
+    errors: { name: "error_description_3", id: bms3_error_description }
+
+switch:
+  - platform: ble_client
+    ble_client_id: ble_client_1
+    name: "enable_bluetooth_1"
+    id: ble_client_switch_1
+  
+  - platform: ble_client
+    ble_client_id: ble_client_2
+    name: "enable_bluetooth_2"
+    id: ble_client_switch_2
+
+  - platform: ble_client
+    ble_client_id: ble_client_3
+    name: "enable_bluetooth_3"
+    id: ble_client_switch_3
+
+number:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    cell_count: { name: "cell_count_1", id: bms1_cell_count }
+  
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_2
+    cell_count: { name: "cell_count_2", id: bms2_cell_count }
+
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_3
+    cell_count: { name: "cell_count_3", id: bms3_cell_count }
+
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          // 1. Log Status to Console - BMS 1
+          if (!std::isnan(id(bms1_state_of_charge_percent).state)) {
+            ESP_LOGI("BMS1", "MAC: %s, Current: %.2fA, SOC: %.1f%%", 
+                    "${mac_address_1}", id(bms1_current_ampere).state, id(bms1_state_of_charge_percent).state);
+          }
+          // 2. Log Status to Console - BMS 2
+          if (!std::isnan(id(bms2_state_of_charge_percent).state)) {
+            ESP_LOGI("BMS2", "MAC: %s, Current: %.2fA, SOC: %.1f%%", 
+                    "${mac_address_2}", id(bms2_current_ampere).state, id(bms2_state_of_charge_percent).state);
+          }
+
+          // 3. Log Status to Console - BMS 3
+          if (!std::isnan(id(bms3_state_of_charge_percent).state)) {
+            ESP_LOGI("BMS3", "MAC: %s, Current: %.2fA, SOC: %.1f%%",
+                    "${mac_address_3}", id(bms3_current_ampere).state, id(bms3_state_of_charge_percent).state);
+          }
+
+      # HTTP POST for BMS 1
+      - http_request.post:
+          url: !secret questdb_url
+          request_headers:
+            Content-Type: "text/plain"
+          body: !include battery_management_system_payload_1.yaml
+
+      # HTTP POST for BMS 2
+      - http_request.post:
+          url: !secret questdb_url
+          request_headers:
+            Content-Type: "text/plain"
+          body: !include battery_management_system_payload_2.yaml
+
+      # HTTP POST for BMS 3
+      - http_request.post:
+          url: !secret questdb_url
+          request_headers:
+            Content-Type: "text/plain"
+          body: !include battery_management_system_payload_3.yaml

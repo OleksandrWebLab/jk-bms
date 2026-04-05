@@ -1,0 +1,96 @@
+!lambda |-
+  // 1. Check if main voltage is valid
+  if (std::isnan(id(bms2_total_voltage_volt).state)) return "";
+
+  // 2. Tags (Measurement and MAC)
+  std::string tags = "bms_data,mac_address=${mac_address_2}";
+  std::string fields = "";
+
+  // 3. Helpers to assemble fields safely
+  auto add_float_field = [&](const char* key, float value, int precision) {
+    if (std::isnan(value)) return;
+    if (!fields.empty()) fields += ",";
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%s=%.*f", key, precision, value);
+    fields += buffer;
+  };
+
+  auto add_int_field = [&](const char* key, float value) {
+    if (std::isnan(value)) return;
+    if (!fields.empty()) fields += ",";
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%s=%lldi", key, (long long)value);
+    fields += buffer;
+  };
+
+  auto add_string_field = [&](const char* key, const std::string& value) {
+    if (value.empty()) return;
+    if (!fields.empty()) fields += ",";
+    fields += std::string(key) + "=\"" + value + "\"";
+  };
+  
+  // Helper for static string values
+  auto add_static_string = [&](const char* key, const char* value) {
+    if (!fields.empty()) fields += ",";
+    fields += std::string(key) + "=\"" + value + "\"";
+  };
+
+  // 4. Fill Data Fields using strict naming matching user request
+
+  // -- Integers --
+  add_int_field("cell_count", id(bms2_cell_count).state);
+  add_int_field("state_of_charge_percent", id(bms2_state_of_charge_percent).state);
+  add_int_field("cycle_count", id(bms2_cycle_count).state);
+  add_int_field("uptime_seconds", id(bms2_uptime_seconds).state);
+  add_int_field("error_bitmask", id(bms2_error_bitmask).state);
+  
+  // -- Booleans (as Integers 0/1) --
+  add_int_field("charging_mosfet_status", id(bms2_charging_mosfet_status).state ? 1 : 0);
+  add_int_field("discharging_mosfet_status", id(bms2_discharging_mosfet_status).state ? 1 : 0);
+  add_int_field("balancing_status", id(bms2_balancing_status).state ? 1 : 0);
+  
+  // -- Floats --
+  add_float_field("total_voltage_volt", id(bms2_total_voltage_volt).state, 3);
+  add_float_field("current_ampere", id(bms2_current_ampere).state, 3);
+  add_float_field("balancing_current_ampere", id(bms2_balancing_current_ampere).state, 3);
+  
+  add_float_field("mosfet_temperature_celsius", id(bms2_mosfet_temperature_celsius).state, 1);
+  add_float_field("battery_temperature_1_celsius", id(bms2_battery_temperature_1_celsius).state, 1);
+  add_float_field("battery_temperature_2_celsius", id(bms2_battery_temperature_2_celsius).state, 1);
+  
+  add_float_field("remaining_capacity_ah", id(bms2_remaining_capacity_ah).state, 3);
+  add_float_field("nominal_capacity_ah", id(bms2_nominal_capacity_ah).state, 3);
+  add_float_field("total_charging_cycle_capacity_ah", id(bms2_total_charging_cycle_capacity_ah).state, 3);
+  
+   // -- Text --
+  add_string_field("error_description", id(bms2_error_description).state);
+
+  // 5. Cell Voltages (Loop)
+  float cell_voltages[] = {
+    id(bms2_cell_voltage_1).state, id(bms2_cell_voltage_2).state, id(bms2_cell_voltage_3).state, id(bms2_cell_voltage_4).state,
+    id(bms2_cell_voltage_5).state, id(bms2_cell_voltage_6).state, id(bms2_cell_voltage_7).state, id(bms2_cell_voltage_8).state
+  };
+  
+  for (int i = 0; i < 8; i++) {
+     char key[32]; 
+     snprintf(key, sizeof(key), "cell_%d_voltage_volt", i+1);
+     add_float_field(key, cell_voltages[i], 3);
+  }
+
+  // 6. Cell Resistances (Loop)
+  float cell_resistances[] = {
+    id(bms2_cell_resistance_1).state, id(bms2_cell_resistance_2).state, id(bms2_cell_resistance_3).state, id(bms2_cell_resistance_4).state,
+    id(bms2_cell_resistance_5).state, id(bms2_cell_resistance_6).state, id(bms2_cell_resistance_7).state, id(bms2_cell_resistance_8).state
+  };
+  
+  for (int i = 0; i < 8; i++) {
+     char key[32]; 
+     snprintf(key, sizeof(key), "cell_%d_resistance_ohm", i+1);
+     add_float_field(key, cell_resistances[i], 3);
+  }
+
+  // 7. Final Assembly
+  std::string final_payload = tags + " " + fields + "\n";
+  
+  ESP_LOGD("questdb", "Payload size: %d", final_payload.length());
+  return final_payload;
