@@ -19,7 +19,9 @@ esp32:
     type: esp-idf
 
 external_components:
-  - source: github://syssi/esphome-jk-bms@main
+  # Pinned to 2.3.0 (matches project.version below). Floating @main pulled 3.0.0,
+  # which removed sensor.errors_bitmask and broke the build.
+  - source: github://syssi/esphome-jk-bms@2.3.0
     refresh: 0s
 
 wifi:
