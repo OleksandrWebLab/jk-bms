@@ -1,0 +1,88 @@
+!lambda |-
+  // 1. Check if main voltage is valid
+  if (std::isnan(id(total_voltage_volt).state)) return "";
+
+  // 2. Tags (Measurement and MAC)
+  // We use the substitution string ${mac_address} directly
+  std::string tags = "bms_data,mac=${mac_address}";
+  std::string fields = "";
+
+  // 3. Helpers to assemble fields safely
+  auto add_float_field = [&](const char* key, float value, int precision) {
+    if (std::isnan(value)) return;
+    if (!fields.empty()) fields += ",";
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%s=%.*f", key, precision, value);
+    fields += buffer;
+  };
+
+  auto add_int_field = [&](const char* key, float value) {
+    if (std::isnan(value)) return;
+    if (!fields.empty()) fields += ",";
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%s=%lldi", key, (long long)value);
+    fields += buffer;
+  };
+
+  // 4. Fill Data Fields using strict naming
+
+  // Integers
+  add_int_field("cell_count", id(bms_cell_count).state);
+  add_int_field("state_of_charge_percent", id(state_of_charge_percent).state);
+  add_int_field("cycle_count", id(cycle_count).state);
+  add_int_field("uptime_seconds", id(uptime_seconds).state);
+  add_int_field("error_bitmask", id(error_bitmask).state);
+  
+  // Booleans (as Integers)
+  add_int_field("charging_mosfet_status", id(charging_mosfet_status).state ? 1 : 0);
+  add_int_field("discharging_mosfet_status", id(discharging_mosfet_status).state ? 1 : 0);
+
+  // Floats
+  add_float_field("total_voltage_volt", id(total_voltage_volt).state, 3);
+  add_float_field("current_ampere", id(current_ampere).state, 3);
+  add_float_field("mosfet_temperature_celsius", id(mosfet_temperature_celsius).state, 1);
+  add_float_field("battery_temperature_1_celsius", id(battery_temperature_1_celsius).state, 1);
+  add_float_field("battery_temperature_2_celsius", id(battery_temperature_2_celsius).state, 1);
+  add_float_field("remaining_capacity_ah", id(remaining_capacity_ah).state, 3);
+  add_float_field("nominal_capacity_ah", id(nominal_capacity_ah).state, 3);
+  add_float_field("total_charging_cycle_capacity_ah", id(total_charging_cycle_capacity_ah).state, 3);
+
+  // Error Description
+  std::string error_message = id(error_description).state;
+  if (!error_message.empty()) {
+      if (!fields.empty()) fields += ",";
+      fields += "error_description=\"" + error_message + "\"";
+  }
+
+  // 5. Cell Voltages (Loop)
+  // Define vector of values to iterate
+  float cell_voltages[] = {
+    id(cell_voltage_1).state, id(cell_voltage_2).state, id(cell_voltage_3).state, id(cell_voltage_4).state,
+    id(cell_voltage_5).state, id(cell_voltage_6).state, id(cell_voltage_7).state, id(cell_voltage_8).state
+  };
+  
+  for (int i = 0; i < 8; i++) {
+     char key[32]; 
+     snprintf(key, sizeof(key), "cell_%d_voltage_volt", i+1);
+     add_float_field(key, cell_voltages[i], 3);
+  }
+
+  // 6. Cell Resistances (Loop)
+  float cell_resistances[] = {
+    id(cell_resistance_1).state, id(cell_resistance_2).state, id(cell_resistance_3).state, id(cell_resistance_4).state,
+    id(cell_resistance_5).state, id(cell_resistance_6).state, id(cell_resistance_7).state, id(cell_resistance_8).state
+  };
+  
+  for (int i = 0; i < 8; i++) {
+     char key[32]; 
+     snprintf(key, sizeof(key), "cell_%d_resistance_ohm", i+1);
+     add_float_field(key, cell_resistances[i], 3);
+  }
+
+  // 7. Final Assembly
+  // Format: "measurement,tags fields timestamp(optional)"
+  // We use: tags + " " + fields + "\n"
+  std::string final_payload = tags + " " + fields + "\n";
+  
+  ESP_LOGD("questdb", "Payload size: %d", final_payload.length());
+  return final_payload;

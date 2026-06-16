@@ -1,0 +1,85 @@
+substitutions:
+  name: "jk-bms-s3-test"
+  # Only the FREE BMS (C8:47:80:1B:6B:D7). The other two MACs are in production use - do not touch.
+  mac_address_1: !secret bms_mac_address_1
+
+esphome:
+  name: ${name}
+  min_version: 2024.6.0
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://syssi/esphome-jk-bms@main
+    refresh: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # DHCP on purpose - no manual_ip, to avoid clashing with the production device on 192.168.0.70.
+  ap:
+    ssid: !secret fallback_ap_ssid
+    password: !secret fallback_ap_password
+
+logger:
+  level: DEBUG
+  # ESP32-S3 + esp-idf defaults the console to USB_SERIAL_JTAG (native USB port).
+  # We flash and monitor over the CH340 UART port (/dev/ttyUSB0), so pin logs to UART0.
+  hardware_uart: UART0
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+ble_client:
+  - mac_address: ${mac_address_1}
+    id: ble_client_1
+
+jk_bms_ble:
+  - ble_client_id: ble_client_1
+    protocol_version: JK02_32S
+    throttle: 5s
+    id: bms_1
+
+binary_sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    charging: { name: "charging_mosfet_status_1" }
+    discharging: { name: "discharging_mosfet_status_1" }
+    balancing: { name: "balancing_status_1" }
+
+sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms_1
+    total_voltage: { name: "total_voltage_volt_1", id: bms1_total_voltage_volt }
+    current: { name: "current_ampere_1", id: bms1_current_ampere }
+    state_of_charge: { name: "state_of_charge_percent_1", id: bms1_state_of_charge_percent }
+    power_tube_temperature: { name: "mosfet_temperature_celsius_1" }
+
+switch:
+  - platform: ble_client
+    ble_client_id: ble_client_1
+    name: "enable_bluetooth_1"
+    id: ble_client_switch_1
+
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          if (!std::isnan(id(bms1_state_of_charge_percent).state)) {
+            ESP_LOGI("BMS1", "SOC: %.1f%%, Current: %.2fA, Voltage: %.2fV",
+                     id(bms1_state_of_charge_percent).state,
+                     id(bms1_current_ampere).state,
+                     id(bms1_total_voltage_volt).state);
+          }
